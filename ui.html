@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Starter-Hub · Day-0</title>
+<style nonce="{{NONCE}}">
+:root{--r:10px;--gap:16px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Cantarell,"Noto Sans",sans-serif}
+[data-theme=dark]{--bg:#0e1319;--bg2:#121922;--panel:#161e28;--panel2:#1b2531;--line:#263241;--text:#e4ebf2;--muted:#8a98aa;
+  --hill1:#3fa67a;--hill2:#7cc4a0;--acc:#4fb286;--acc-ink:#06140d;--blue:#79a8f0;--warn:#e3b341;--bad:#f0605d;--ok:#4fb286;
+  --console:#0a0f14;--shadow:0 1px 0 #ffffff08 inset,0 8px 24px #0006}
+[data-theme=light]{--bg:#eef2f6;--bg2:#e6ebf1;--panel:#ffffff;--panel2:#f5f7fa;--line:#d6dde6;--text:#17202b;--muted:#5a6777;
+  --hill1:#2a8a5f;--hill2:#5fae86;--acc:#1f8a5b;--acc-ink:#ffffff;--blue:#2f6fd1;--warn:#a86f00;--bad:#c9302c;--ok:#1f8a5b;
+  --console:#f7f9fb;--shadow:0 1px 2px #0000000f,0 6px 18px #00000010}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+header{display:flex;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,var(--bg2),var(--bg));position:sticky;top:0;z-index:2}
+header h1{font-size:17px;margin:0;letter-spacing:.2px}
+header .sub{color:var(--muted);font-size:12.5px}
+header .sp{flex:1}
+.mark{width:34px;height:34px;flex:none}
+.mk-bg{fill:var(--panel);stroke:var(--line)}.mk-h2{fill:var(--hill2);opacity:.75}.mk-h1{fill:var(--hill1)}.mk-sun{fill:var(--warn)}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;
+  font-size:12px;color:var(--muted);background:var(--panel)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.run{background:var(--blue);animation:p 1.2s infinite}
+@keyframes p{50%{opacity:.35}}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:7px 12px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.btn.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--gap);padding:var(--gap) 22px 28px;max-width:1360px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);min-width:0}
+.card>h2{font-size:12px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin:0;padding:12px 16px;
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.card>h2 .sp{flex:1}
+.body{padding:12px 16px}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.wide{grid-column:1/-1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}
+.kv dt{color:var(--muted)}.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+code,.mono{font-family:var(--mono);font-size:12.5px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:5px 0;border-top:1px solid var(--line);vertical-align:top}
+td:first-child{width:22px}
+td.v{color:var(--muted);font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--muted);margin-left:6px}
+.checks{list-style:none;margin:8px 0 0;padding:0}
+.checks li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
+.checks li .dot{transform:translateY(1px)}
+.checks small{color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;background:transparent;padding:7px 14px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);font-weight:600}
+.seg.prod button[data-v=prod][aria-pressed=true]{background:var(--bad);color:#fff}
+.seg.apply button[data-v=apply][aria-pressed=true]{background:var(--warn);color:#1b1300}
+.bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.bar label{color:var(--muted);font-size:12px;display:block;margin-bottom:4px}
+.guard{margin-top:12px;border:1px solid var(--bad);border-radius:9px;padding:12px;background:color-mix(in srgb,var(--bad) 9%,transparent)}
+.guard.soft{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 9%,transparent)}
+.guard h3{margin:0 0 6px;font-size:13.5px}
+.guard p{margin:4px 0;color:var(--muted)}
+.guard input{width:100%;margin-top:6px;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);
+  color:var(--text);font-family:var(--mono)}
+.guard input.match{border-color:var(--ok);outline:1px solid var(--ok)}
+.start{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.start .hint{color:var(--muted);font-size:12.5px}
+.pipe{list-style:none;margin:0;padding:6px 0;counter-reset:s}
+.stage{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:4px 16px;cursor:pointer;
+  border-left:3px solid transparent;position:relative}
+.stage:hover{background:var(--panel2)}
+.stage .n{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:600;
+  border:1.5px solid var(--line);color:var(--muted);background:var(--panel);z-index:1}
+.stage.on .n{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.stage.on{border-left-color:var(--acc)}
+.stage.off{opacity:.55}
+.stage.na{opacity:.35;cursor:not-allowed}
+.stage.live .n{background:var(--blue);border-color:var(--blue);color:#fff;animation:p 1.2s infinite}
+.stage.done .n{background:var(--ok);border-color:var(--ok);color:var(--acc-ink)}
+.stage.fail .n{background:var(--bad);border-color:var(--bad);color:#fff}
+.stage::before{content:"";position:absolute;left:30px;top:0;bottom:0;width:1.5px;background:var(--line)}
+.stage b{font-family:var(--mono);font-size:13px;font-weight:600}
+.stage .d{color:var(--muted);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extras{border-top:1px solid var(--line)}
+.extras summary{cursor:pointer;padding:9px 16px;color:var(--muted);font-size:12.5px;list-style:none}
+.extras summary::before{content:"▸ ";}.extras[open] summary::before{content:"▾ "}
+td:nth-child(2){white-space:nowrap;padding-right:10px}
+.stage .g{font-size:11px;color:var(--muted);white-space:nowrap}
+.handoff{display:flex;gap:10px;padding:10px 16px 14px;flex-wrap:wrap}
+.hand{flex:1 1 200px;border:1px dashed var(--acc);border-radius:9px;padding:9px 12px}
+.hand b{color:var(--acc)}.hand span{display:block;color:var(--muted);font-size:12.5px}
+.tools{display:flex;gap:8px}
+.console{background:var(--console);border-top:1px solid var(--line);font-family:var(--mono);font-size:12.5px;line-height:1.55;
+  height:340px;overflow:auto;padding:10px 0;border-radius:0 0 var(--r) var(--r)}
+.console div{padding:0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.console .t{color:var(--muted);user-select:none;display:inline-block;width:56px}
+.console .sys{color:var(--muted)}.console .plan{color:var(--acc)}
+.console .st{color:var(--blue)}.console .ok{color:var(--ok)}.console .bad{color:var(--bad)}
+.console .red{background:color-mix(in srgb,var(--warn) 22%,transparent);border-radius:3px;padding:0 2px}
+.console .empty{color:var(--muted);padding:24px 16px}
+.runbar{display:flex;gap:10px 16px;align-items:center;padding:10px 16px;flex-wrap:wrap}
+.runbar .cmd{flex:1;min-width:200px;color:var(--muted);overflow-wrap:anywhere}
+.links{display:flex;gap:10px;padding:0 16px 12px;flex-wrap:wrap}
+.links a{color:var(--acc);text-decoration:none;border:1px solid var(--acc);border-radius:8px;padding:5px 11px}
+.msg{color:var(--bad);font-size:12.5px}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:0 22px 24px}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:12px}header{padding:12px;flex-wrap:wrap}.stage .g{display:none}
+  #authPill{display:none}table{table-layout:fixed}td:nth-child(2){width:42%;white-space:normal}.body{padding:12px}
+  .card>h2{flex-wrap:wrap}.handoff{padding:10px 12px 12px}
+  .console{height:300px}}
+</style>
+</head>
+<body>
+<header>
+  <svg class="mark" viewBox="0 0 48 48" role="img" aria-label="Starter-Hub mark: twin rolling hills">
+    <clipPath id="mk"><rect x="1" y="1" width="46" height="46" rx="12"/></clipPath>
+    <rect class="mk-bg" x="1" y="1" width="46" height="46" rx="12"/>
+    <g clip-path="url(#mk)">
+      <path class="mk-h2" d="M0 34 C 10 20, 20 19, 29 29 S 42 37, 48 32 L48 48 L0 48 Z"/>
+      <path class="mk-h1" d="M0 40 C 8 27, 17 23, 25 33 C 31 26, 39 24, 48 31 L48 48 L0 48 Z"/>
+    </g>
+    <circle class="mk-sun" cx="35" cy="14" r="4.5"/>
+  </svg>
+  <div><h1>Starter-Hub</h1><div class="sub">Day-0 for c1's Kubernetes layer · wraps <code>hosts/rebuild-k8s.sh</code></div></div>
+  <div class="sp"></div>
+  <span class="pill" id="authPill"><span class="dot ok"></span><span>127.0.0.1</span></span>
+  <button class="btn" id="theme" aria-label="Switch light or dark theme">◐ Theme</button>
+</header>
+<main>
+  <div class="col">
+    <section class="card" aria-labelledby="pfh">
+      <h2 id="pfh">Preflight <span class="sp"></span><span class="pill" id="readyPill"><span class="dot"></span><span>checking…</span></span>
+        <button class="btn" id="refresh" title="Check again">↻</button></h2>
+      <div class="body">
+        <dl class="kv">
+          <dt>Private config</dt><dd id="pfConfig">…</dd>
+          <dt>central-hub commit</dt><dd id="pfCommit">…</dd>
+          <dt>Runner</dt><dd id="pfRunner">…</dd>
+        </dl>
+        <table id="pfTools" aria-label="Tools"></table>
+        <ul class="checks" id="pfChecks"></ul>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="tmh">
+      <h2 id="tmh">Target &amp; mode</h2>
+      <div class="body">
+        <div class="bar">
+          <div><label>Target</label><div class="seg" id="segTarget"><button data-v="dev">dev</button><button data-v="prod">prod</button></div></div>
+          <div><label>Mode</label><div class="seg" id="segMode"><button data-v="dry-run">Dry-run (plan/check)</button><button data-v="apply">Apply</button></div></div>
+        </div>
+        <div id="guard" hidden></div>
+        <div class="start">
+          <button class="btn primary" id="go">Start dry-run</button>
+          <span class="hint" id="goHint"></span>
+        </div>
+        <div class="msg" id="err" role="alert"></div>
+      </div>
+    </section>
+  </div>
+  <section class="card" aria-labelledby="sth">
+    <h2 id="sth">Deterministic stage pipeline <span class="sp"></span>
+      <span class="tools"><button class="btn" id="selDefault">Default list</button><button class="btn" id="selNone">None</button></span></h2>
+    <ol class="pipe" id="pipe"></ol>
+    <details class="extras" id="extras"><summary id="extrasSum">More stages the script defines</summary><ol class="pipe" id="pipeX"></ol></details>
+    <div class="handoff" id="handoff"></div>
+  </section>
+  <section class="card wide" aria-labelledby="coh">
+    <h2 id="coh">Live run console <span class="sp"></span><span class="pill" id="runPill"><span class="dot"></span><span>idle</span></span></h2>
+    <div class="runbar">
+      <span class="mono cmd" id="runCmd">No run yet. A dry-run changes nothing on the lab.</span>
+      <span class="mono" id="elapsed">00:00</span>
+      <button class="btn danger" id="cancel" disabled>Cancel</button>
+    </div>
+    <div class="links" id="links" hidden></div>
+    <div class="console" id="console" aria-live="polite"><div class="empty">Output appears here, line by line, with secrets redacted.</div></div>
+  </section>
+</main>
+<footer>Starter-Hub runs only the stages <code>hosts/rebuild-k8s.sh</code> defines, one run at a time, never a shell command.
+  Mount private files read-only; nothing private is kept in the image.</footer>
+<script nonce="{{NONCE}}">
+"use strict";
+const $ = (id) => document.getElementById(id);
+const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const hash = new URLSearchParams(location.hash.slice(1));
+const S = { target: hash.get("target") || "dev", mode: hash.get("mode") || "dry-run", stages: [], defaults: [], sel: new Set(),
+  pf: null, run: null, next: 0, timer: null, poll: null, live: null };
+const root = document.documentElement;
+root.dataset.theme = hash.get("theme") || localStorage.getItem("sh-theme") ||
+  (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+$("theme").onclick = () => { root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; localStorage.setItem("sh-theme", root.dataset.theme); };
+
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" }, credentials: "same-origin" }, opts || {}));
+  let body = {}; try { body = await r.json(); } catch (e) { /* not JSON */ }
+  return { ok: r.ok, status: r.status, body };
+}
+function dot(cls) { return h("span", "dot " + (cls || "")); }
+function pill(el, cls, text) { el.replaceChildren(dot(cls), h("span", null, text)); }
+
+async function preflight() {
+  pill($("readyPill"), "", "checking…");
+  const r = await api("/api/preflight?target=" + S.target);
+  if (!r.ok) { pill($("readyPill"), "bad", r.body.error || "error"); return; }
+  const p = S.pf = r.body;
+  const c = p.config;
+  $("pfConfig").replaceChildren(dot(c.mounted ? (c.readonly ? "ok" : "warn") : "bad"),
+    h("span", null, c.mounted ? (" mounted" + (c.readonly ? ", read-only" : ", writable") + " · envs: " + (c.envs.join(", ") || "none")) : " not mounted"));
+  $("pfCommit").replaceChildren(dot(p.commit.sha ? "ok" : "warn"),
+    h("code", null, " " + (p.commit.sha ? p.commit.sha.slice(0, 12) : "unknown")), h("span", "tag", p.commit.source));
+  $("pfRunner").replaceChildren(dot(p.runner.present && p.runner.syntax_ok ? "ok" : "bad"),
+    h("code", null, " " + p.runner.path), h("span", "tag", p.runner.present ? (p.runner.syntax_ok ? "bash -n ok" : "syntax error") : "missing"));
+  const t = $("pfTools"); t.replaceChildren();
+  for (const tool of p.tools) {
+    const tr = h("tr");
+    const a = h("td"); a.append(dot(tool.found ? "ok" : (tool.required ? "bad" : "warn")));
+    const b = h("td", null, tool.name); if (!tool.required) b.append(h("span", "tag", "optional"));
+    tr.append(a, b, h("td", "v", tool.found ? tool.version : "not found")); t.append(tr);
+  }
+  const ul = $("pfChecks"); ul.replaceChildren();
+  for (const msg of c.problems) { const li = h("li"); li.append(dot("bad"), h("span", null, msg)); ul.append(li); }
+  for (const ck of p.target.checks) {
+    const li = h("li"); li.append(dot(ck.status === "ok" ? "ok" : ck.status === "warn" ? "warn" : "bad"),
+      h("span", null, S.target + ": " + ck.name), h("small", null, "— " + ck.detail)); ul.append(li);
+  }
+  pill($("readyPill"), p.target.ready ? "ok" : "bad", p.target.ready ? S.target + " ready" : S.target + " not ready");
+  pill($("authPill"), "ok", p.auth === "session" ? "127.0.0.1 · signed in" : "127.0.0.1 · loopback");
+  renderMode();
+  if (!S.run) {
+    if (p.active_run) attach(p.active_run);
+    else { const rr = await api("/api/runs"); const last = rr.ok && rr.body.runs.length ? rr.body.runs[rr.body.runs.length - 1] : null; if (last) attach(last.id); }
+  }
+}
+
+async function stages() {
+  const r = await api("/api/stages");
+  if (!r.ok) { $("err").textContent = r.body.error || "could not read the stages"; return; }
+  S.stages = r.body.stages; S.defaults = r.body.defaults;
+  S.sel = new Set(hash.get("stages") ? hash.get("stages").split(",") : S.defaults);
+  const hd = $("handoff"); hd.replaceChildren();
+  for (const x of r.body.handoff) { const d = h("div", "hand"); d.append(h("b", null, "→ " + x.name), h("span", null, x.detail)); hd.append(d); }
+  renderPipe();
+}
+
+function allowed(s) { return !(s.dev_only && S.target !== "dev"); }
+function chosen() { return S.stages.filter((s) => S.sel.has(s.name) && allowed(s)).map((s) => s.name); }
+function renderPipe() {
+  const ol = $("pipe"), ox = $("pipeX"); ol.replaceChildren(); ox.replaceChildren();
+  let i = 0, extras = 0, extrasOn = 0;
+  for (const s of S.stages) {
+    const ok = allowed(s), on = ok && S.sel.has(s.name);
+    const li = h("li", "stage " + (on ? "on" : ok ? "off" : "na")); li.dataset.stage = s.name;
+    li.setAttribute("role", "checkbox"); li.setAttribute("aria-checked", on); li.tabIndex = ok ? 0 : -1;
+    li.title = ok ? "Click to include or leave out" : "dev only";
+    const n = h("span", "n", on ? String(++i) : "·");
+    const mid = h("div"); mid.append(h("b", null, s.name));
+    if (s.dev_only) mid.append(h("span", "tag", "dev only"));
+    if (!s.default) mid.append(h("span", "tag", "extra"));
+    mid.append(h("span", "d", s.description));
+    li.append(n, mid, h("span", "g", s.group));
+    const toggle = () => { if (!ok || running()) return; S.sel.has(s.name) ? S.sel.delete(s.name) : S.sel.add(s.name); renderPipe(); renderMode(); };
+    li.onclick = toggle; li.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); } };
+    (s.default ? ol : ox).append(li);
+    if (!s.default) { extras++; if (on) extrasOn++; }
+  }
+  $("extrasSum").textContent = extras + " more stages the script defines, outside its default list" + (extrasOn ? " · " + extrasOn + " chosen" : "");
+  if (extrasOn) $("extras").open = true;
+  markLive();
+}
+$("selDefault").onclick = () => { if (running()) return; S.sel = new Set(S.defaults); renderPipe(); renderMode(); };
+$("selNone").onclick = () => { if (running()) return; S.sel = new Set(); renderPipe(); renderMode(); };
+
+function expected() { return S.pf ? S.pf.confirm[S.mode] : null; }
+function renderMode() {
+  for (const [id, key] of [["segTarget", "target"], ["segMode", "mode"]]) {
+    const seg = $(id);
+    seg.classList.toggle("prod", S.target === "prod"); seg.classList.toggle("apply", S.mode === "apply");
+    for (const b of seg.children) {
+      b.setAttribute("aria-pressed", b.dataset.v === S[key]);
+      b.onclick = () => { if (running()) return; S[key] = b.dataset.v; if (key === "target") { preflight(); renderPipe(); } renderMode(); };
+    }
+  }
+  const g = $("guard"), exp = expected();
+  const sel = chosen(), full = sel.length === S.defaults.length && S.defaults.every((x) => sel.includes(x));
+  let blocked = "";
+  if (S.target === "prod" && S.mode === "apply" && S.pf && !S.pf.allow_prod_apply) blocked = "Apply on prod is off in this Starter-Hub (start it with --allow-prod-apply, after the owner's typed go).";
+  if (exp || blocked) {
+    g.hidden = false; g.className = "guard" + (S.target === "prod" ? "" : " soft"); g.replaceChildren();
+    const title = S.target === "prod" ? (S.mode === "apply" ? "Apply on prod: this changes the live cluster" : "prod selected: read-only dry-run") : "Apply on dev: this builds dev's VMs and cluster";
+    g.append(h("h3", null, "⚠ " + title));
+    if (S.target === "prod") g.append(h("p", null, "A host change on prod needs the owner's typed go naming the action and the commit (AGENTS.md rule 1). Starter-Hub never runs a teardown."));
+    if (blocked) g.append(h("p", null, blocked));
+    if (exp) {
+      g.append(h("p", null, "Type " + JSON.stringify(exp) + " to confirm the target" + (S.mode === "apply" && S.target === "prod" ? " and the pinned commit." : ".")));
+      const inp = h("input"); inp.id = "confirm"; inp.autocomplete = "off"; inp.spellcheck = false; inp.placeholder = exp;
+      inp.value = S.confirm || hash.get("confirm") || ""; inp.setAttribute("aria-label", "Confirmation");
+      inp.oninput = () => { S.confirm = inp.value; inp.classList.toggle("match", inp.value.trim() === exp); goState(); };
+      inp.classList.toggle("match", inp.value.trim() === exp);
+      g.append(inp);
+    }
+  } else { g.hidden = true; }
+  $("go").textContent = (S.mode === "apply" ? "Apply " : "Start dry-run ") + (S.mode === "apply" ? "on " + S.target : "· " + S.target);
+  $("go").className = "btn " + (S.mode === "apply" ? "danger" : "primary");
+  $("goHint").textContent = sel.length ? (full ? "full run: rebuild-k8s.sh adds its own env stages" : sel.length + " stage" + (sel.length > 1 ? "s" : "") + " via --only") : "pick at least one stage";
+  goState(blocked);
+}
+function goState(blocked) {
+  const exp = expected(), inp = $("confirm");
+  const confirmed = !exp || (inp && inp.value.trim() === exp);
+  const isBlocked = blocked !== undefined ? !!blocked : (S.target === "prod" && S.mode === "apply" && S.pf && !S.pf.allow_prod_apply);
+  $("go").disabled = running() || !chosen().length || !confirmed || isBlocked || !(S.pf && S.pf.target.ready || S.mode === "dry-run");
+}
+function running() { return S.run && (S.run.status === "running"); }
+
+$("go").onclick = async () => {
+  $("err").textContent = "";
+  const body = { target: S.target, mode: S.mode, stages: chosen() };
+  if (expected()) body.confirm_target = ($("confirm") || {}).value || "";
+  const r = await api("/api/runs", { method: "POST", body: JSON.stringify(body) });
+  if (!r.ok) { $("err").textContent = (r.status === 409 ? "Busy: " : "Refused: ") + (r.body.error || r.status); return; }
+  begin(r.body);
+};
+$("cancel").onclick = async () => { if (!S.run) return; const r = await api("/api/runs/" + S.run.id + "/cancel", { method: "POST", body: "{}" });
+  if (!r.ok) $("err").textContent = r.body.error || "cancel failed"; };
+
+async function attach(id) { const r = await api("/api/runs/" + id + "?after=0"); if (r.ok) begin(r.body); }
+function begin(run) {
+  S.run = run; S.next = 0; $("console").replaceChildren(); $("links").hidden = true;
+  $("runCmd").textContent = run.mode + " · " + run.target + " · " + run.command;
+  feed(run); tick(); clearInterval(S.poll); S.poll = setInterval(pollRun, 700); renderMode();
+}
+async function pollRun() {
+  if (!S.run) return;
+  const r = await api("/api/runs/" + S.run.id + "?after=" + S.next);
+  if (r.ok) feed(r.body);
+  if (!running()) { clearInterval(S.poll); renderMode(); }
+}
+const STAGE_LINE = /^\S+ ([a-z][a-z0-9-]*) (start|end rc=(\d+))/;
+function feed(run) {
+  const con = $("console"), stick = con.scrollTop + con.clientHeight >= con.scrollHeight - 30;
+  for (const ln of run.lines) {
+    if (ln.n < S.next) continue;
+    const d = h("div", ln.kind === "plan" ? "plan" : ln.kind === "sys" ? "sys" : "");
+    const m = STAGE_LINE.exec(ln.text);
+    if (m) { d.className = m[2] === "start" ? "st" : (m[3] === "0" ? "ok" : "bad");
+      S.live = m[2] === "start" ? m[1] : null; mark(m[1], m[2] === "start" ? "live" : (m[3] === "0" ? "done" : "fail")); }
+    if (/^(rebuild: .*failed|failed \(exit)/.test(ln.text)) d.className = "bad";
+    if (/all stages passed|syntax check: ok|^fit: yes/.test(ln.text)) d.className = "ok";
+    d.append(h("span", "t", fmt(ln.t)));
+    ln.text.split(/(<redacted[^>]*>|<ip>|<tailnet-name>)/).forEach((part, i) => d.append(i % 2 ? h("span", "red", part) : document.createTextNode(part)));
+    con.append(d);
+  }
+  S.next = run.next; S.run = run;
+  if (stick) con.scrollTop = con.scrollHeight;
+  const cls = run.status === "running" ? "run" : run.status === "passed" ? "ok" : run.status === "cancelled" ? "warn" : "bad";
+  pill($("runPill"), cls, run.status + (run.exit_code != null ? " · exit " + run.exit_code : ""));
+  $("cancel").disabled = run.status !== "running";
+  if (run.status === "passed" && run.mode === "apply" && S.pf && S.pf.zone) showLinks(S.pf.zone);
+}
+function showLinks(zone) {
+  const l = $("links"); l.replaceChildren(); l.hidden = false;
+  for (const [name, sub] of [["Argo CD", "argocd"], ["Central Hub", "hub"]]) {
+    const a = h("a", null, "Open " + name + " ↗"); a.href = "https" + "://" + sub + "." + zone + "/"; a.target = "_blank"; a.rel = "noopener noreferrer"; l.append(a);
+  }
+}
+function mark(name, state) {
+  const li = document.querySelector('.stage[data-stage="' + CSS.escape(name) + '"]');
+  if (li) { li.classList.remove("live", "done", "fail"); li.classList.add(state); }
+}
+function markLive() { if (S.live && running()) mark(S.live, "live"); }
+function fmt(t) { const s = Math.floor(t); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+function tick() {
+  clearInterval(S.timer); const base = Date.now() - S.run.elapsed * 1000;
+  S.timer = setInterval(() => { if (!S.run) return; $("elapsed").textContent = fmt(running() ? (Date.now() - base) / 1000 : S.run.elapsed);
+    if (!running()) clearInterval(S.timer); }, 250);
+}
+$("refresh").onclick = preflight;
+renderMode();
+stages().then(preflight);
+</script>
+</body>
+</html>
