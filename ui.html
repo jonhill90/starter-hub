@@ -108,6 +108,17 @@ td:nth-child(2){white-space:nowrap;padding-right:10px}
 .links{display:flex;gap:10px;padding:0 16px 12px;flex-wrap:wrap}
 .links a{color:var(--acc);text-decoration:none;border:1px solid var(--acc);border-radius:8px;padding:5px 11px}
 .msg{color:var(--bad);font-size:12.5px}
+.dot.skip{background:transparent;border:1.5px solid var(--muted)}
+.ro{font-size:11px;border:1px solid var(--ok);color:var(--ok);border-radius:5px;padding:0 6px;text-transform:none;letter-spacing:0}
+.pv .cmd{display:block;font-family:var(--mono);font-size:12.5px;background:var(--console);border:1px solid var(--line);
+  border-radius:7px;padding:8px 10px;overflow-wrap:anywhere;margin:2px 0 10px}
+.pv h3{font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+.pv ol{margin:0;padding-left:20px}.pv li{padding:1px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:7px;padding:4px 8px;background:var(--panel2);font-size:12px}
+.chip b{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.chip code{font-size:12px}
+.fit{display:inline-flex;gap:6px;align-items:center}
 footer{color:var(--muted);font-size:12px;text-align:center;padding:0 22px 24px}
 @media (max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:12px}header{padding:12px;flex-wrap:wrap}.stage .g{display:none}
   #authPill{display:none}table{table-layout:fixed}td:nth-child(2){width:42%;white-space:normal}.body{padding:12px}
@@ -146,6 +157,13 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:0 22px 24px}
         <ul class="checks" id="pfChecks"></ul>
       </div>
     </section>
+    <section class="card" aria-labelledby="cnh">
+      <h2 id="cnh">Connections <span class="ro">read-only</span><span class="sp"></span>
+        <button class="btn" id="connect" title="One GET to each: nothing on the lab changes">Check connections</button></h2>
+      <div class="body">
+        <ul class="checks" id="cnChecks"><li><span class="dot skip"></span><span>Not checked yet: the Proxmox API with the rebuild's own token, and the secrets store when one is set.</span></li></ul>
+      </div>
+    </section>
     <section class="card" aria-labelledby="tmh">
       <h2 id="tmh">Target &amp; mode</h2>
       <div class="body">
@@ -159,6 +177,16 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:0 22px 24px}
           <span class="hint" id="goHint"></span>
         </div>
         <div class="msg" id="err" role="alert"></div>
+      </div>
+    </section>
+    <section class="card pv" aria-labelledby="pvh">
+      <h2 id="pvh">Dry-run preview <span class="ro">changes nothing</span><span class="sp"></span><span class="pill" id="fitPill"><span class="dot"></span><span>fit: not checked</span></span></h2>
+      <div class="body">
+        <h3>An apply would run</h3><span class="cmd" id="pvCmd">…</span>
+        <h3>Stages, in the script's order</h3><div class="chips" id="pvStages"></div>
+        <h3>A dry-run does only this</h3><ol id="pvSteps"></ol>
+        <h3>Never offered</h3><div id="pvNever" class="mono"></div>
+        <h3>Apply needs</h3><div id="pvNeeds"></div>
       </div>
     </section>
   </div>
@@ -246,6 +274,39 @@ async function stages() {
   renderPipe();
 }
 
+async function connections() {
+  const ul = $("cnChecks"); ul.replaceChildren(h("li", null, "checking…")); $("connect").disabled = true;
+  const r = await api("/api/connections?target=" + S.target); $("connect").disabled = false; ul.replaceChildren();
+  if (!r.ok) { const li = h("li"); li.append(dot("bad"), h("span", null, r.body.error || "error")); ul.append(li); return; }
+  for (const ck of r.body.checks) {
+    const li = h("li"); li.dataset.check = ck.name;
+    li.append(dot(ck.status === "ok" ? "ok" : ck.status === "warn" ? "warn" : ck.status === "skip" ? "skip" : "bad"),
+      h("span", null, S.target + ": " + ck.name), h("small", null, "— " + ck.detail)); ul.append(li);
+  }
+}
+$("connect").onclick = connections;
+
+let pvTimer = null;
+function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(preview, 150); }
+async function preview() {
+  const sel = chosen();
+  if (!sel.length) { $("pvCmd").textContent = "pick at least one stage"; $("pvStages").replaceChildren(); return; }
+  const r = await api("/api/plan?target=" + S.target + "&stages=" + encodeURIComponent(sel.join(",")));
+  if (!r.ok) { $("pvCmd").textContent = r.body.error || "no preview"; $("pvStages").replaceChildren(); return; }
+  const p = r.body;
+  $("pvCmd").textContent = p.command + (p.full ? "   # full run: the script adds its own env stages" : "");
+  const chips = $("pvStages"); chips.replaceChildren();
+  for (const s of p.stages) {
+    const c = h("span", "chip"); c.title = s.description; c.append(h("b", null, s.group), h("code", null, s.order + " " + s.name));
+    if (s.dev_only) c.append(h("span", "tag", "dev only")); chips.append(c);
+  }
+  const ol = $("pvSteps"); ol.replaceChildren(); for (const x of p.dry_run_steps) ol.append(h("li", null, x));
+  $("pvNever").textContent = p.never.join(", ") + " (Starter-Hub never runs it)";
+  $("pvNeeds").textContent = p.apply_needs;
+  const f = p.last_fit;
+  pill($("fitPill"), f ? (f.fits ? "ok" : "warn") : "", S.target !== "dev" ? "fit: dev only" : f ? ("fit: " + (f.fits ? "yes" : "no") + " · " + f.at) : "fit: not checked");
+}
+
 function allowed(s) { return !(s.dev_only && S.target !== "dev"); }
 function chosen() { return S.stages.filter((s) => S.sel.has(s.name) && allowed(s)).map((s) => s.name); }
 function renderPipe() {
@@ -281,7 +342,8 @@ function renderMode() {
     seg.classList.toggle("prod", S.target === "prod"); seg.classList.toggle("apply", S.mode === "apply");
     for (const b of seg.children) {
       b.setAttribute("aria-pressed", b.dataset.v === S[key]);
-      b.onclick = () => { if (running()) return; S[key] = b.dataset.v; if (key === "target") { preflight(); renderPipe(); } renderMode(); };
+      b.onclick = () => { if (running()) return; S[key] = b.dataset.v; if (key === "target") { preflight(); renderPipe();
+        $("cnChecks").replaceChildren(h("li", null, "Not checked yet for " + S.target + ".")); } renderMode(); };
     }
   }
   const g = $("guard"), exp = expected();
@@ -307,6 +369,7 @@ function renderMode() {
   $("go").className = "btn " + (S.mode === "apply" ? "danger" : "primary");
   $("goHint").textContent = sel.length ? (full ? "full run: rebuild-k8s.sh adds its own env stages" : sel.length + " stage" + (sel.length > 1 ? "s" : "") + " via --only") : "pick at least one stage";
   goState(blocked);
+  schedulePreview();
 }
 function goState(blocked) {
   const exp = expected(), inp = $("confirm");

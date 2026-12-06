@@ -6,7 +6,9 @@ Spec: docs/specs/0014-starter-hub-day0-bootstrap-container.md. Python 3 standard
 It adds no rebuild logic of its own: the stages are read from hosts/rebuild-k8s.sh itself, and an
 apply runs that script with a fixed argument list (no shell, no free-form command). A dry-run
 changes nothing: it checks the script's syntax, on dev asks the script's own read-only --fit, and
-prints the exact command an apply would run.
+prints the exact command an apply would run. Two more read-only views: the connection check (one GET to the
+Proxmox API's version with the token the rebuild uses, and the secrets store's health when one is set) and the
+dry-run preview (the plan for the chosen stages, and the last fit answer), which start no process of the script.
 
 Usage: server.py [--host 127.0.0.1] [--port 8088] [--token <value>|auto | --no-token]
                  [--config DIR] [--repo DIR] [--work DIR] [--allow-prod-apply] [--allow-host NAME]
@@ -83,6 +85,7 @@ HANDOFF = [
 ]
 TOOLS = [  # name, required, version command
     ("bash", True, ["bash", "--version"]),
+    ("curl", True, ["curl", "--version"]),  # rebuild-k8s.sh's Proxmox calls, and the connection check
     ("ansible-playbook", True, ["ansible-playbook", "--version"]),
     ("tofu", True, ["tofu", "version"]),
     ("ssh", True, ["ssh", "-V"]),
@@ -112,6 +115,11 @@ REDACTIONS = [
     (re.compile(r"\b[A-Za-z0-9._-]+\.ts\.net\b"), "<tailnet-name>"),
 ]
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+CONNECT_TIMEOUT_S = 10
+# OpenBao's /v1/sys/health answers by status code (its API docs): what each means for a rebuild.
+OPENBAO_HEALTH = {200: ("ok", "initialized, unsealed and active"), 429: ("ok", "unsealed, a standby"),
+                  472: ("warn", "a disaster-recovery secondary"), 473: ("warn", "a performance standby"),
+                  501: ("warn", "not initialized"), 503: ("warn", "sealed")}
 
 
 def redact(line: str, extra: tuple = ()) -> str:
@@ -269,6 +277,7 @@ class Hub:
         self.runs = {}
         self.lock = threading.Lock()
         self.tools_cache = (0.0, None)
+        self.last_fit = {}  # target -> {"fits": bool, "at": ISO time}: the last dry-run's --fit answer
 
     # --- facts -------------------------------------------------------------------------------
     def env(self):
@@ -407,6 +416,126 @@ class Hub:
             "auth": "none (loopback only)" if self.no_token else "session",
         }
 
+    # --- connections (read-only) -------------------------------------------------------------
+    def http_get(self, url, header=None, cacert=None, insecure=False):
+        """One GET with curl, the transport rebuild-k8s.sh uses: (status code or None, body, error text). A header
+        goes to curl on stdin as its config (-K -), never in its arguments, so no process list shows it."""
+        argv = ["curl", "-sS", "--max-time", str(CONNECT_TIMEOUT_S), "--proto", "=http,https", "-o", "-",
+                "-w", "\n%{http_code}", "-K", "-"]
+        if insecure:
+            argv.append("-k")
+        if cacert:
+            argv += ["--cacert", cacert]
+        argv.append(url)
+        stdin = f'header = "{header}"\n' if header else ""
+        try:
+            r = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=CONNECT_TIMEOUT_S + 5,
+                               env=self.env())
+        except (OSError, subprocess.SubprocessError) as e:
+            return None, "", type(e).__name__
+        body, _, code = r.stdout.rpartition("\n")
+        if r.returncode != 0 or not code.isdigit() or code == "000":
+            return None, "", (r.stderr.strip().splitlines() or ["no answer"])[-1]
+        return int(code), body, ""
+
+    def connections(self, target):
+        """Read-only checks of what a rebuild reaches first: the Proxmox API with the rebuild's own token, and the
+        secrets store when rebuild.env names one. No value of a secret is returned or logged."""
+        checks = []
+
+        def add(name, status, detail):
+            checks.append({"name": name, "status": status, "detail": detail})
+
+        env_file = self.config / target / "rebuild.env"
+        if not env_file.is_file():
+            add("rebuild.env", "fail", f"no {target}/rebuild.env in the mounted config")
+            return {"target": target, "checks": checks, "read_only": True}
+        values = read_env_file(env_file)
+        tofu_env = values.get("TOFU_ENV")
+        if not tofu_env or not Path(tofu_env).is_file():
+            add("Proxmox API", "fail", "TOFU_ENV does not name a file in the mounted config")
+        else:
+            px = read_env_file(Path(tofu_env))
+            endpoint, api_token = px.get("PROXMOX_VE_ENDPOINT"), px.get("PROXMOX_VE_API_TOKEN")
+            insecure = px.get("PROXMOX_VE_INSECURE") in ("true", "1")
+            if not endpoint or urlsplit(endpoint).scheme not in ("http", "https") or not urlsplit(endpoint).hostname:
+                add("Proxmox API", "fail", "TOFU_ENV sets no http(s) PROXMOX_VE_ENDPOINT")
+            elif not api_token or not re.fullmatch(r"[A-Za-z0-9@!._:=-]+", api_token):
+                add("Proxmox API", "fail", "TOFU_ENV sets no PROXMOX_VE_API_TOKEN in the user@realm!id=value shape")
+            else:
+                code, body, err = self.http_get(endpoint.rstrip("/") + "/api2/json/version",
+                                                header=f"Authorization: PVEAPIToken={api_token}", insecure=insecure)
+                note = " (certificate not checked: PROXMOX_VE_INSECURE)" if insecure else ""
+                if code == 200:
+                    try:
+                        data = json.loads(body).get("data") or {}
+                        version = re.sub(r"[^0-9A-Za-z.+~-]", "", str(data.get("version", "")))[:20]
+                    except (ValueError, AttributeError):
+                        version = ""
+                    add("Proxmox API", "ok", f"reachable and the token is accepted: Proxmox VE {version or 'version not read'}{note}")
+                elif code == 401:
+                    add("Proxmox API", "fail", f"reachable, but the token was refused (401){note}")
+                elif code is not None:
+                    add("Proxmox API", "fail", f"reachable, answered HTTP {code}{note}")
+                else:
+                    add("Proxmox API", "fail", "not reachable: " + redact(err, (api_token,))[:200])
+        addr = values.get("OPENBAO_ADDR")
+        if "OPENBAO_ADDR" not in values or addr == "":
+            add("OpenBao", "skip", "OPENBAO_ADDR is not set, so stage openbao is skipped")
+        elif addr is None or urlsplit(addr).scheme not in ("http", "https"):
+            add("OpenBao", "warn", "OPENBAO_ADDR is not a plain http(s) address: checked by rebuild-k8s.sh at run time")
+        else:
+            cacert = values.get("OPENBAO_CACERT")
+            cacert = cacert if cacert and Path(cacert).is_file() else None
+            code, _, err = self.http_get(addr.rstrip("/") + "/v1/sys/health", cacert=cacert)
+            if code in OPENBAO_HEALTH:
+                status, what = OPENBAO_HEALTH[code]
+                add("OpenBao", status, f"reachable: {what} (sys/health {code})")
+            elif code is not None:
+                add("OpenBao", "fail", f"reachable, answered HTTP {code}")
+            else:
+                add("OpenBao", "fail", "not reachable: " + redact(err)[:200])
+        return {"target": target, "checks": checks, "read_only": True}
+
+    # --- dry-run preview (no process) -----------------------------------------------------------
+    def preview(self, target, stages):
+        """What a run of these stages would do, read from the script as text: the apply command, the stages in the
+        script's order with what each does, the dry-run's read-only steps, what is never offered, what an apply needs,
+        and the last --fit answer. Starts nothing."""
+        known = parse_stages(self.runner)
+        by_name = {s["name"]: s for s in known["stages"]}
+        stages = stages or known["defaults"]
+        bad = [s for s in stages if s not in by_name]
+        if bad:
+            return 400, {"error": "not a stage Starter-Hub may run: " + ", ".join(bad)}
+        dev_only = [s for s in stages if by_name[s]["dev_only"]]
+        if target != "dev" and dev_only:
+            return 400, {"error": "dev-only stage on " + target + ": " + ", ".join(sorted(dev_only))}
+        ordered = [s["name"] for s in known["stages"] if s["name"] in set(stages)]
+        full = set(ordered) == set(known["defaults"])
+        command = " ".join(["bash", RUNNER_REL, "<env-dir>"] + ([] if full else ["--only", ",".join(ordered)]))
+        steps = ["syntax check: bash -n " + RUNNER_REL]
+        if target == "dev":
+            steps.append("fit check (read-only): " + RUNNER_REL + " <env-dir> --fit, the memory preflight with nothing stopped")
+        steps.append("plan: the command below, printed, not run")
+        groups = []
+        for name in ordered:
+            g = by_name[name]["group"]
+            if not groups or groups[-1]["group"] != g:
+                groups.append({"group": g, "stages": []})
+            groups[-1]["stages"].append(name)
+        if target == "prod":
+            needs = ("off: start Starter-Hub with --allow-prod-apply, after the owner's typed go" if not self.allow_prod_apply
+                     else f"typed confirmation '{self.confirm_phrase(target, 'apply') or 'unknown commit'}'")
+        else:
+            needs = f"typed confirmation '{self.confirm_phrase(target, 'apply')}'"
+        return 200, {
+            "target": target, "full": full, "command": command,
+            "stages": [{k: by_name[n][k] for k in ("name", "order", "group", "description", "dev_only")} for n in ordered],
+            "groups": groups, "dry_run_steps": steps, "never": known["excluded"], "apply_needs": needs,
+            "last_fit": self.last_fit.get(target), "changes_nothing": True,
+        }
+
     # --- runs ----------------------------------------------------------------------------------
     def validate(self, body):
         if not isinstance(body, dict):
@@ -530,6 +659,9 @@ class Hub:
                 note = stream.finish()
                 if note:
                     run.add(note, "sys")
+                if argv[-1] == "--fit" and code in (0, 3) and not run.cancel_requested:
+                    self.last_fit[run.target] = {"fits": code == 0,
+                                                 "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
                 if argv[-1] == "--fit" and code == 3:
                     run.add("fit: no. A full dev run's memory preflight would refuse now; the plan below still holds", "sys")
                     code = 0
@@ -683,6 +815,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(400, {"error": "target must be dev or prod"})
                 return
             self.send(200, self.hub.preflight(target))
+        elif path in ("/api/connections", "/api/plan"):
+            target = (q.get("target") or ["dev"])[0]
+            if target not in TARGETS:
+                self.send(400, {"error": "target must be dev or prod"})
+                return
+            if not self.hub.runner.is_file():
+                self.send(503, {"error": f"{RUNNER_REL} is missing"})
+                return
+            if path == "/api/connections":
+                self.send(200, self.hub.connections(target))
+                return
+            raw = (q.get("stages") or [""])[0]
+            stages = [x for x in raw.split(",") if x]
+            if len(stages) > 64 or not all(STAGE_NAME.fullmatch(x) for x in stages):
+                self.send(400, {"error": "a stage name is lowercase letters, digits and dashes only"})
+                return
+            code, out = self.hub.preview(target, stages)
+            self.send(code, out)
         elif path == "/api/stages":
             if not self.hub.runner.is_file():
                 self.send(503, {"error": f"{RUNNER_REL} is missing"})

@@ -18,9 +18,10 @@ ARG TOFU_VERSION=1.13.1
 ARG TOFU_SHA256_AMD64=8ccbc6f8ee21d2827715f3c6e08a9b3e0209b1e62057c05067ef117e047c1a80
 ARG TOFU_SHA256_ARM64=b9614df40575cc3fc10a8a25025b7245d961da279f715ea3efff4ddae8e6938a
 
-# ssh for Ansible, git so a mounted checkout can name its own commit. Debian's packages, from the base image's sources.
+# ssh for Ansible, git so a mounted checkout can name its own commit, curl for rebuild-k8s.sh's Proxmox calls (its
+# --fit too) and the connection check. Debian's packages, from the base image's sources.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends openssh-client git \
+ && apt-get install -y --no-install-recommends openssh-client git curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 RUN set -eu; \
