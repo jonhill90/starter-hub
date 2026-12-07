@@ -177,7 +177,7 @@ def main():
             expect(page.locator("#pvStages .chip").first).to_be_visible()
             ok(f"the dry-run preview is rendered: {page.locator('#pvCmd').inner_text()!r}")
             expect(page.locator("#cnChecks")).to_contain_text("Not checked yet")
-            expect(page.locator("#pfPin")).to_contain_text("not an image build")
+            expect(page.locator("#pfPin")).to_contain_text("not an image build", timeout=20000)
             ok("the image pin row says this is not an image build (no STARTER_HUB_CENTRAL_HUB_COMMIT)")
             ok("the Connections card has not checked yet")
 

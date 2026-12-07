@@ -102,7 +102,7 @@ standin() { # <free MiB> <guests JSON>: (re)start the stand-in API on the networ
   docker rm -f "$pve-$$" >/dev/null 2>&1 || true
   docker run -d --name "$pve-$$" --network "$net" --network-alias "$pve" --read-only \
     -e FREE_MIB="$1" -e GUESTS="$2" -e TOKEN_ID='ci@pve!fit' \
-    -v "$here/starter-hub/pve_standin.py:/standin/pve_standin.py:ro" "$image" python3 -I /standin/pve_standin.py >/dev/null
+    -v "$here/pve_standin.py:/standin/pve_standin.py:ro" "$image" python3 -I /standin/pve_standin.py >/dev/null
   for _ in $(seq 1 20); do docker logs "$pve-$$" 2>/dev/null | grep -q listening && return 0; sleep 0.5; done
   return 1
 }
