@@ -1,0 +1,3 @@
+# A central-hub checkout at the pinned commit, for the tests (CENTRAL_HUB_ROOT's default).
+/.central-hub/
+__pycache__/

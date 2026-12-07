@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Starter-Hub: a local web page that inspects, checks, dry-runs and runs hosts/rebuild-k8s.sh.
 
-Spec: docs/specs/0014-starter-hub-day0-bootstrap-container.md. Python 3 standard library only.
+Spec: central-hub's docs/specs/0014-starter-hub-day0-bootstrap-container.md; its own repository since central-hub's
+D-0067. Python 3 standard library only.
 
 It adds no rebuild logic of its own: the stages are read from hosts/rebuild-k8s.sh itself, and an
 apply runs that script with a fixed argument list (no shell, no free-form command). A dry-run
@@ -12,6 +13,7 @@ dry-run preview (the plan for the chosen stages, and the last fit answer), which
 
 Usage: server.py [--host 127.0.0.1] [--port 8088] [--token <value>|auto | --no-token]
                  [--config DIR] [--repo DIR] [--work DIR] [--allow-prod-apply] [--allow-host NAME]
+--repo is a central-hub checkout holding hosts/rebuild-k8s.sh (default /opt/central-hub, where the image puts it).
 A bind to anything but a loopback address needs an explicit --token (the container passes
 --token auto); --no-token is allowed on a loopback bind only. The launch token is printed once,
 in the start line, and is good for one sign-in, which sets a session cookie.
@@ -292,8 +294,10 @@ class Hub:
     def commit(self):
         sha = os.environ.get("STARTER_HUB_COMMIT", "").strip()
         source = "STARTER_HUB_COMMIT"
-        if not sha and (self.repo / ".starter-hub-commit").is_file():
-            sha, source = (self.repo / ".starter-hub-commit").read_text().strip(), "baked into the image"
+        # The image bakes this file inside hosts/, so a checkout mounted over hosts/ hides it and is never named
+        # after a commit it may not be.
+        if not sha and (self.repo / "hosts/.starter-hub-commit").is_file():
+            sha, source = (self.repo / "hosts/.starter-hub-commit").read_text().strip(), "baked into the image"
         if not sha:
             try:
                 sha = subprocess.run(["git", "-C", str(self.repo), "rev-parse", "HEAD"], capture_output=True, text=True,
@@ -303,6 +307,14 @@ class Hub:
                 sha = ""
         ok = bool(re.fullmatch(r"[0-9a-f]{40}", sha))
         return {"sha": sha if ok else None, "short": sha[:7] if ok else None, "source": source if ok else "unknown"}
+
+    def central_hub_commit(self, commit):
+        """The central-hub commit the image was built from (its STARTER_HUB_CENTRAL_HUB_COMMIT, D-0067 rule 3), and
+        whether the hosts/ tree in use is that commit's: tree is pinned, other (a mounted checkout) or none (no pin)."""
+        pin = os.environ.get("STARTER_HUB_CENTRAL_HUB_COMMIT", "").strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", pin):
+            return {"sha": None, "short": None, "tree": "none"}
+        return {"sha": pin, "short": pin[:7], "tree": "pinned" if commit["sha"] == pin else "other"}
 
     def tools(self):
         stamp, cached = self.tools_cache
@@ -379,6 +391,7 @@ class Hub:
         return target if mode == "apply" else None
 
     def preflight(self, target):
+        commit = self.commit()
         mounted = self.config.is_dir() and any(self.config.iterdir())
         readonly = mounted and not os.access(self.config, os.W_OK)
         problems = []
@@ -405,7 +418,8 @@ class Hub:
             zone = z if re.fullmatch(r"[a-z0-9.-]{1,200}", z) else None
         return {
             "config": {"mounted": mounted, "readonly": readonly, "envs": self.envs() if mounted else [], "problems": problems},
-            "commit": self.commit(),
+            "commit": commit,
+            "central_hub_commit": self.central_hub_commit(commit),
             "runner": {"path": RUNNER_REL, "present": runner_ok, "syntax_ok": syntax_ok},
             "tools": tools,
             "target": {"name": target, "checks": checks, "ready": ready},
@@ -936,7 +950,7 @@ def main(argv=None):
     tok.add_argument("--token", help="the launch token, or auto for a random one")
     tok.add_argument("--no-token", action="store_true", help="no sign-in; a loopback bind only")
     ap.add_argument("--config", default=os.environ.get("STARTER_HUB_CONFIG", "/run/starter-hub/config"))
-    ap.add_argument("--repo", default=os.environ.get("STARTER_HUB_REPO", str(HERE.parents[1])))
+    ap.add_argument("--repo", default=os.environ.get("STARTER_HUB_REPO", "/opt/central-hub"))
     ap.add_argument("--work", default=os.environ.get("STARTER_HUB_WORK", "/run/starter-hub/work"))
     ap.add_argument("--allow-prod-apply", action="store_true")
     ap.add_argument("--allow-host", action="append", help="another Host header name to accept")

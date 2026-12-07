@@ -1,22 +1,6 @@
-# Read by BuildKit for hosts/starter-hub/Containerfile. The build should use `git archive` (see the Containerfile);
-# this is the second guard for a build from a working checkout: only hosts/ enters, never a private file in it.
+# Read by BuildKit for Containerfile. The build should use `git archive` (see the Containerfile); this is the second
+# guard for a build from a working checkout: only the server and its page enter. central-hub's hosts/ is fetched at
+# the pinned commit inside the build, never taken from this folder.
 *
-!hosts/
-hosts/**/collections/
-hosts/**/.terraform/
-hosts/**/*.tfstate*
-hosts/**/*.tfvars
-hosts/**/*.tfvars.json
-hosts/**/hosts.yml
-hosts/**/hosts.yaml
-hosts/**/*.env
-hosts/**/.env*
-hosts/**/*.pem
-hosts/**/*.key
-hosts/**/*.agekey
-hosts/**/id_rsa*
-hosts/**/id_ed25519*
-hosts/**/kubeconfig*
-hosts/**/*.dec.*
-hosts/**/*.decrypted.*
-hosts/**/__pycache__/
+!server.py
+!ui.html

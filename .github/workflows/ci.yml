@@ -1,0 +1,65 @@
+# Starter-Hub's CI (central-hub D-0067): server.py against a stub script, the page in headless Chromium, and the image
+# built for linux/amd64 (no push) and run against the real rebuild-k8s.sh --fit of the pinned central-hub commit.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:                    # server.py against a stub rebuild-k8s.sh; the stage list and pins read from the pinned central-hub tree
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pin
+        run: echo "commit=$(sed -n 's/^ARG CENTRAL_HUB_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' Containerfile | sort -u)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jonhill90/central-hub
+          ref: ${{ steps.pin.outputs.commit }}
+          path: .central-hub
+          persist-credentials: false
+      # -m unittest with a file path can't import it under -I (no working directory on sys.path); discover can.
+      - run: python3 -I -m unittest discover -s tests -p test_starter_hub.py -v
+
+  ui:                      # the Connections card in headless Chromium, with the real rebuild-k8s.sh
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pin
+        run: echo "commit=$(sed -n 's/^ARG CENTRAL_HUB_COMMIT=\([0-9a-f]\{40\}\)$/\1/p' Containerfile | sort -u)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: jonhill90/central-hub
+          ref: ${{ steps.pin.outputs.commit }}
+          path: .central-hub
+          persist-credentials: false
+      # Playwright as central-hub's role agent_box pins it (hash-checked), and the Chromium headless shell it
+      # downloads, with the system libraries it needs (apt, through sudo).
+      - name: Install Playwright and its Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          for try in 1 2 3; do
+            "$RUNNER_TEMP/venv/bin/pip" install --require-hashes -r .central-hub/hosts/ansible/roles/agent_box/files/playwright-requirements.txt && break
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 15))
+          done
+          "$RUNNER_TEMP/venv/bin/playwright" install --with-deps --only-shell chromium
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - run: python3 -I tests/test_starter_hub_connect_ui.py
+
+  image:                   # the image built for linux/amd64 with docker build (no push, loaded locally) and run, by the test itself
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tests/test_starter_hub_image.sh

@@ -151,6 +151,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:0 22px 24px}
         <dl class="kv">
           <dt>Private config</dt><dd id="pfConfig">…</dd>
           <dt>central-hub commit</dt><dd id="pfCommit">…</dd>
+          <dt>Image pin</dt><dd id="pfPin">…</dd>
           <dt>Runner</dt><dd id="pfRunner">…</dd>
         </dl>
         <table id="pfTools" aria-label="Tools"></table>
@@ -240,6 +241,10 @@ async function preflight() {
     h("span", null, c.mounted ? (" mounted" + (c.readonly ? ", read-only" : ", writable") + " · envs: " + (c.envs.join(", ") || "none")) : " not mounted"));
   $("pfCommit").replaceChildren(dot(p.commit.sha ? "ok" : "warn"),
     h("code", null, " " + (p.commit.sha ? p.commit.sha.slice(0, 12) : "unknown")), h("span", "tag", p.commit.source));
+  const pin = p.central_hub_commit || { sha: null, tree: "none" };
+  $("pfPin").replaceChildren(dot(pin.sha ? (pin.tree === "pinned" ? "ok" : "warn") : ""),
+    h("code", null, " " + (pin.sha ? pin.short : "none")),
+    h("span", "tag", pin.sha ? (pin.tree === "pinned" ? "hosts/ is this commit" : "hosts/ is a mounted checkout") : "not an image build"));
   $("pfRunner").replaceChildren(dot(p.runner.present && p.runner.syntax_ok ? "ok" : "bad"),
     h("code", null, " " + p.runner.path), h("span", "tag", p.runner.present ? (p.runner.syntax_ok ? "bash -n ok" : "syntax error") : "missing"));
   const t = $("pfTools"); t.replaceChildren();
